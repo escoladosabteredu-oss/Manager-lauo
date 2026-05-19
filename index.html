@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Layout Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Syne:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0f0f; --bg2: #161616; --bg3: #1e1e1e; --bg4: #252525;
+      --border: #2a2a2a; --border2: #333; --text: #e8e6e0; --text2: #888;
+      --text3: #555; --accent: #c8f060; --accent-dim: #a8d040; --danger: #ff5c5c;
+      --radius: 8px; --radius-lg: 12px; --font: 'Syne', sans-serif; --mono: 'JetBrains Mono', monospace;
+    }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    #topbar { display: flex; align-items: center; gap: 16px; padding: 0 20px; height: 52px; border-bottom: 1px solid var(--border); background: var(--bg); flex-shrink: 0; }
+    #logo { font-size: 15px; font-weight: 600; color: var(--accent); letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+    #logo svg { width: 18px; height: 18px; }
+    #status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); margin-left: auto; }
+    #status-dot { width: 7px; height: 7px; border-radius: 50%; background: #639922; transition: background 0.3s; }
+    #status-dot.error { background: var(--danger); }
+    #status-dot.loading { background: #888; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    @keyframes spin { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+    .spinning { animation: spin 0.8s linear infinite; display: inline-block; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+    #workspace { display: grid; grid-template-columns: 240px 1fr; flex: 1; overflow: hidden; }
+    #sidebar { background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+    #sidebar-header { padding: 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+    #sidebar-header h2 { font-size: 10px; font-weight: 500; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
+    #layouts-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+    #layouts-list::-webkit-scrollbar { width: 4px; }
+    #layouts-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+    .layout-item { padding: 9px 10px; border-radius: var(--radius); cursor: pointer; border: 1px solid transparent; transition: all 0.12s; display: flex; align-items: center; gap: 8px; animation: fadeIn 0.2s ease; }
+    .layout-item:hover { background: var(--bg3); border-color: var(--border); }
+    .layout-item.active { background: var(--bg4); border-color: var(--border2); }
+    .layout-item-info { flex: 1; min-width: 0; }
+    .layout-item-name { font-size: 13px; color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .layout-item.active .layout-item-name { color: var(--accent); }
+    .layout-item-date { font-size: 11px; color: var(--text3); margin-top: 1px; }
+    .btn-del { background: none; border: none; cursor: pointer; color: var(--text3); padding: 3px; border-radius: 4px; font-size: 13px; line-height: 1; opacity: 0; transition: all 0.12s; flex-shrink: 0; }
+    .layout-item:hover .btn-del { opacity: 1; }
+    .btn-del:hover { color: var(--danger); background: rgba(255,92,92,0.1); }
+    #new-btn { padding: 5px 10px; border: 1px solid var(--border2); border-radius: var(--radius); background: var(--bg3); cursor: pointer; font-size: 12px; color: var(--accent); transition: all 0.12s; font-family: var(--font); display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    #new-btn:hover { border-color: var(--accent); background: rgba(200,240,96,0.08); }
+    #main { display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+    #toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    #name-input { flex: 1; font-size: 14px; font-weight: 500; background: none; border: none; color: var(--text); outline: none; font-family: var(--font); }
+    #name-input::placeholder { color: var(--text3); }
+    .tab-btn { padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: none; cursor: pointer; font-size: 12px; color: var(--text2); transition: all 0.12s; font-family: var(--font); display: flex; align-items: center; gap: 5px; }
+    .tab-btn:hover { border-color: var(--border2); color: var(--text); }
+    .tab-btn.active { background: var(--bg3); color: var(--text); border-color: var(--border2); }
+    #save-btn { padding: 6px 14px; border: 1px solid var(--accent); border-radius: var(--radius); background: rgba(200,240,96,0.08); cursor: pointer; font-size: 12px; font-weight: 500; color: var(--accent); transition: all 0.12s; font-family: var(--font); display: flex; align-items: center; gap: 6px; }
+    #save-btn:hover { background: rgba(200,240,96,0.15); }
+    #save-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    #editor-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    #code-editor { flex: 1; width: 100%; padding: 16px 20px; font-family: var(--mono); font-size: 13px; line-height: 1.75; border: none; outline: none; resize: none; background: var(--bg); color: var(--text); tab-size: 2; }
+    #code-editor::selection { background: rgba(200,240,96,0.2); }
+    #preview-frame { flex: 1; border: none; width: 100%; background: #fff; }
+    #empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text3); }
+    #empty-state svg { width: 40px; height: 40px; opacity: 0.4; }
+    #empty-state p { font-size: 14px; color: var(--text2); }
+    #empty-state span { font-size: 12px; }
+    #loading-overlay { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--text2); font-size: 13px; }
+    #toast { position: fixed; bottom: 20px; right: 20px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); padding: 9px 16px; font-size: 13px; color: var(--text); opacity: 0; transition: opacity 0.2s, transform 0.2s; transform: translateY(8px); pointer-events: none; z-index: 100; }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.success { border-color: var(--accent); color: var(--accent); }
+    #toast.error { border-color: var(--danger); color: var(--danger); }
+    #token-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 200; }
+    #token-modal.hidden { display: none; }
+    #token-box { background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius-lg); padding: 28px; width: 420px; display: flex; flex-direction: column; gap: 14px; }
+    #token-box h3 { font-size: 16px; font-weight: 600; }
+    #token-box p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+    #token-box a { color: var(--accent); }
+    #token-input-field { width: 100%; padding: 10px 12px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text); font-family: var(--mono); font-size: 12px; outline: none; }
+    #token-input-field:focus { border-color: var(--accent); }
+    #token-submit { padding: 10px; background: var(--accent); border: none; border-radius: var(--radius); color: #0f0f0f; font-family: var(--font); font-size: 13px; font-weight: 600; cursor: pointer; }
+    #token-submit:hover { background: var(--accent-dim); }
+  </style>
+</head>
+<body>
+<div id="topbar">
+  <div id="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+    Layout Manager
+  </div>
+  <div id="status">
+    <div id="status-dot" class="loading"></div>
+    <span id="status-text">Conectando...</span>
+  </div>
+</div>
+<div id="workspace">
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <h2>Layouts salvos</h2>
+      <button id="new-btn" onclick="newLayout()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        Novo
+      </button>
+    </div>
+    <div id="layouts-list"><div style="padding:16px;font-size:12px;color:var(--text3);text-align:center;"><span class="spinning">⟳</span> Carregando...</div></div>
+  </div>
+  <div id="main">
+    <div id="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      <p>Nenhum layout selecionado</p>
+      <span>Crie um novo ou selecione da lista</span>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="token-modal" class="hidden">
+  <div id="token-box">
+    <h3>🔑 GitHub Token</h3>
+    <p>Informe um <strong>Personal Access Token</strong> com permissão <code>gist</code>.</p>
+    <p>Gere em <a href="https://github.com/settings/tokens" target="_blank">github.com/settings/tokens</a> → "Generate new token (classic)" → marque <strong>gist</strong>.</p>
+    <input id="token-input-field" type="password" placeholder="github_pat_..." />
+    <button ubmitToken()">Conectar</button>
+  </div>
+</div>
+<script>
+const GIST_TAG='[html-layout-manager]',API='https://api.github.com',TOKEN_KEY='lm_gh_token';
+let TOKEN=localStorage.getItem(TOKEN_KEY)||'',layouts=[],currentId=null,viewMode='code',saving=false;
+function submitToken(){const v=document.getElementById('token-input-field').value.trim();if(!v)return;TOKEN=v;localStorage.setItem(TOKEN_KEY,v);document.getElementById('token-modal').classList.add('hidden');loadLayouts();}
+function clearToken(){localStorage.removeItem(TOKEN_KEY);TOKEN='';document.getElementById('token-modal').classList.remove('hidden');}
+function headers(){return{'Authorization':`Bearer ${TOKEN}`,'Accept':'application/vnd.github+json','Content-Type':'application/json'};}
+async function fetchGists(){const r=await fetch(`${API}/gists?per_page=100`,{headers:headers()});if(r.status===401){clearToken();throw new Error('Token inválido');}if(!r.ok)throw new Error('Erro ao carregar gists');const all=await r.json();return all.filter(g=>g.description&&g.description.startsWith(GIST_TAG));}
+async function fetchGistCode(id){const r=await fetch(`${API}/gists/${id}`,{headers:headers()});if(!r.ok)throw new Error('Erro ao carregar código');const d=await r.json();const f=Object.keys(d.files)[0];return d.files[f].content;}
+async function createGist(name,code){const fname=`${name.replace(/\s+/g,'-').replace(/[^a-zA-Z0-9\-_]/g,'')}.html`||'layout.html';const r=await fetch(`${API}/gists`,{method:'POST',headers:headers(),body:JSON.stringify({description:`${GIST_TAG} ${name}`,public:false,files:{[fname]:{content:code}}})});if(!r.ok)throw new Error('Erro ao criar gist');return r.json();}
+async function updateGist(id,name,code,oldFilename){const newFilename=`${name.replace(/\s+/g,'-').replace(/[^a-zA-Z0-9\-_]/g,'')}.html`||'layout.html';const files={[newFilename]:{content:code}};if(oldFilename&&oldFilename!==newFilename)files[oldFilename]=null;const r=await fetch(`${API}/gists/${id}`,{method:'PATCH',headers:headers(),body:JSON.stringify({description:`${GIST_TAG} ${name}`,files})});if(!r.ok)throw new Error('Erro ao atualizar gist');return r.json();}
+async function deleteGist(id){const r=await fetch(`${API}/gists/${id}`,{method:'DELETE',headers:headers()});if(!r.ok)throw new Error('Erro ao deletar gist');}
+async function loadLayouts(){if(!TOKEN){document.getElementById('token-modal').classList.remove('hidden');return;}setStatus('loading','Conectando...');try{const gists=await fetchGists();layouts=gists.map(g=>({id:g.id,name:g.description.replace(`${GIST_TAG} `,''),updatedAt:g.updated_at,filename:Object.keys(g.files)[0],code:null}));setStatus('ok',`${layouts.length} layout${layouts.length!==1?'s':''}`);}catch(e){setStatus('error','Erro de conexão');showToast(e.message,'error');layouts=[];}renderSidebar();}
+function newLayout(){const code=`<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n  <meta charset="UTF-8">\n  <title>Meu Layout</title>\n  <style>body{font-family:sans-serif;padding:2rem;max-width:800px;margin:0 auto;}</style>\n</head>\n<body>\n  <h1>Olá, mundo!</h1>\n  <p>Edite este layout e clique em Salvar.</p>\n</body>\n</html>`;layouts.unshift({id:'__new__',name:'Novo layout',code,updatedAt:new Date().toISOString(),filename:'Novo-layout.html'});currentId='__new__';viewMode='code';renderSidebar();renderMain();setTimeout(()=>document.getElementById('name-input')?.focus(),50);}
+async function selectLayout(id){currentId=id;viewMode='code';renderSidebar();renderMain(true);const layout=layouts.find(l=>l.id===id);if(layout&&layout.code===null){try{layout.code=await fetchGistCode(id);}catch(e){showToast('Erro ao carregar código','error');}}renderMain();}
+async function deleteLayoutItem(id,e){e.stopPropagation();if(!confirm('Remover este layout?'))return;if(id!=='__new__'){try{await deleteGist(id);}catch(e){showToast('Erro ao deletar','error');return;}}layouts=layouts.filter(l=>l.id!==id);if(currentId===id){currentId=null;renderMain();}renderSidebar();showToast('Layout removido');setStatus('ok',`${layouts.length} layout${layouts.length!==1?'s':''}`);}
+async function saveCurrentLayout(){if(saving)return;const layout=layouts.find(l=>l.id===currentId);if(!layout)return;const editor=document.getElementById('code-editor');if(editor)layout.code=editor.value;const nameInput=document.getElementById('name-input');if(nameInput)layout.name=nameInput.value.trim()||'Sem título';saving=true;const btn=document.getElementById('save-btn');if(btn){btn.disabled=true;btn.innerHTML='<span class="spinning">⟳</span> Salvando...';}try{let gist;if(layout.id==='__new__'){gist=await createGist(layout.name,layout.code);layout.id=gist.id;layout.filename=Object.keys(gist.files)[0];layout.updatedAt=gist.updated_at;currentId=gist.id;}else{gist=await updateGist(layout.id,layout.name,layout.code,layout.filename);layout.filename=Object.keys(gist.files)[0];layout.updatedAt=gist.updated_at;}showToast('Salvo no GitHub Gist ✓','success');setStatus('ok',`${layouts.length} layout${layouts.length!==1?'s':''}`);}catch(e){showToast('Erro ao salvar: '+e.message,'error');}saving=false;renderSidebar();renderMain();}
+function exportCurrentLayout(){const layout=layouts.find(l=>l.id===currentId);if(!layout)return;const editor=document.getElementById('code-editor');const code=editor?editor.value:(layout.code||'');const filename=`${layout.name.replace(/\s+/g,'-').replace(/[^a-zA-Z0-9\-_]/g,'')||'layout'}.html`;const blob=new Blob([code],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);showToast(`Exportado como ${filename} ✓`,'success');}
+function setView(mode){const editor=document.getElementById('code-editor');const layout=layouts.find(l=>l.id===currentId);if(editor&&layout)layout.code=editor.value;viewMode=mode;renderMain();}
+function renderSidebar(){const list=document.getElementById('layouts-list');if(layouts.length===0){list.innerHTML='<div style="padding:20px;font-size:12px;color:var(--text3);text-align:center;">Nenhum layout ainda</div>';return;}list.innerHTML=layouts.map(l=>`<div class="layout-item ${l.id===currentId?'active':''}" onclick="selectLayout('${l.id}')"><div class="layout-item-info"><div class="layout-item-name">${esc(l.name)}</div><div class="layout-item-date">${fmtDate(l.updatedAt)}</div></div><button class="btn-del" onclick="deleteLayoutItem('${l.id}',event)" title="Remover">✕</button></div>`).join('');}
+function renderMain(loading){const main=document.getElementById('main');const layout=layouts.find(l=>l.id===currentId);if(!layout){main.innerHTML=`<div id="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg><p>Nenhum layout selecionado</p><span>Crie um novo ou selecione da lista</span></div>`;return;}if(loading){main.innerHTML=`<div id="toolbar"><input id="name-input" placeholder="Nome do layout" value="${escAttr(layout.name)}"></div><div id="loading-overlay"><span class="spinning">⟳</span> Carregando código...</div>`;return;}main.innerHTML=`<div id="toolbar"><input id="name-input" placeholder="Nome do layout" value="${escAttr(layout.name)}"><button class="tab-btn ${viewMode==='code'?'active':''}" onclick="setView('code')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Código</button><button class="tab-btn ${viewMode==='preview'?'active':''}" onclick="setView('preview')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button><button class="tab-btn" onclick="exportCurrentLayout()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Exportar</button><button id="save-btn" onclick="saveCurrentLayout()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>Salvar no Gist</button></div><div id="editor-wrap">${viewMode==='code'?`<textarea id="code-editor" spellcheck="false">${esc(layout.code||'')}</textarea>`:`<iframe id="preview-frame" sandbox="allow-scripts allow-same-origin" srcdoc="${escAttr(layout.code||'')}"></iframe>`}</div>`;const editor=document.getElementById('code-editor');if(editor){editor.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=editor.selectionStart,end=editor.selectionEnd;editor.value=editor.value.substring(0,s)+'  '+editor.value.substring(end);editor.selectionStart=editor.selectionEnd=s+2;}});editor.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();saveCurrentLayout();}});}}
+function setStatus(type,text){const dot=document.getElementById('status-dot');const txt=document.getElementById('status-text');dot.className=type==='ok'?'':type==='error'?'error':'loading';if(type==='ok')dot.style.background='#639922';txt.textContent=text;}
+let toastTimer;
+function showToast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className=`show ${type}`;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className=type;},2200);}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escAttr(s){return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');}
+function fmtDate(ts){return new Date(ts).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'2-digit'});}
+if(!TOKEN){document.getElementById('token-modal').classList.remove('hidden');setStatus('error','Token não configurado');}else{loadLayouts();}
+</script>
+</body>
+</html>
